@@ -1,0 +1,32 @@
+/* Scoped to this menu; colours, typography and separators follow the theme. */
+.cutecat-panel-icon {
+    -st-icon-style: regular;
+}
+
+.cutecat-panel-popup {
+    -arrow-rise: 0px;
+    -arrow-base: 0px;
+    -boxpointer-gap: 0px;
+    margin: 0px;
+    padding: 0px;
+}
+
+/* GNOME 51 themes can draw the background on this content actor, with a
+ * separate outer margin. Keep its normal inner padding and remove only the
+ * margin that would otherwise shift the visible background away from the icon. */
+.cutecat-panel-popup .popup-menu-content {
+    margin: 0px;
+}
+
+#panel .panel-button.cutecat-panel-clock {
+    -natural-hpadding: 0px !important;
+    -minimum-hpadding: 0px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+#panel .panel-button.clock-display.cutecat-panel-clock .clock {
+    padding: 0 4px !important;
+    margin: 0 !important;
+    font-feature-settings: "tnum";
+}

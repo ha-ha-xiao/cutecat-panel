@@ -1,0 +1,5 @@
+menuManager.js is adapted from Global Menu for GNOME by ShiroOSL, installed version 15.
+Upstream: https://github.com/ShiroOSL/global-menu-for-gnome
+The adapted application-menu component is distributed under GNU GPL version 3; see LICENSE.
+Other cutecat-panel files retain their individual SPDX declarations.
+The original system-menu implementation and optional custom menus were not imported.

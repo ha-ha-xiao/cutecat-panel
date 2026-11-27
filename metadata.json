@@ -1,0 +1,11 @@
+{
+  "uuid": "cutecat-panel@extension",
+  "name": "CuteCat Panel",
+  "description": "System and application menus, ISO date and time, and configurable clock and workspace indicator placement for GNOME Shell 51.",
+  "shell-version": [
+    "51"
+  ],
+  "gettext-domain": "cutecat-panel",
+  "settings-schema": "org.gnome.shell.extensions.cutecat-panel",
+  "version": 5
+}

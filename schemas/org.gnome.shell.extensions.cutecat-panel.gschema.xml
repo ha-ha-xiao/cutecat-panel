@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.cutecat-panel" path="/org/gnome/shell/extensions/cutecat-panel/">
+    <key name="icon" type="i">
+      <range min="0" max="2"/>
+      <default>0</default>
+      <summary>Panel icon</summary>
+      <description>0: black Apple; 1: white Apple; 2: GNOME logo.</description>
+    </key>
+    <key name="icon-size" type="i">
+      <range min="16" max="28"/>
+      <default>24</default>
+      <summary>Panel icon size in logical pixels</summary>
+    </key>
+    <key name="iso-format" type="b">
+      <default>true</default>
+      <summary>Show ISO date, time and weekday</summary>
+    </key>
+    <key name="move-right" type="b">
+      <default>false</default>
+      <summary>Move the clock next to Quick Settings</summary>
+    </key>
+    <key name="move-workspaces-right" type="b">
+      <default>true</default>
+      <summary>Move the workspace indicator before the right-side status icons</summary>
+    </key>
+    <key name="settings-migrated" type="b">
+      <default>false</default>
+      <summary>Previous extension preferences have been imported</summary>
+    </key>
+  </schema>
+  <!-- Read-only migration bridge. Never used to write the old settings paths. -->
+  <schema id="org.gnome.shell.extensions.cutecat-panel.legacy">
+    <key name="icon" type="i"><range min="0" max="2"/><default>0</default></key>
+    <key name="icon-size" type="i"><range min="16" max="28"/><default>24</default></key>
+    <key name="iso-format" type="b"><default>true</default></key>
+    <key name="move-right" type="b"><default>false</default></key>
+    <key name="move-workspaces-right" type="b"><default>true</default></key>
+  </schema>
+</schemalist>
