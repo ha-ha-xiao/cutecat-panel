@@ -2,39 +2,152 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.cutecat-panel" path="/org/gnome/shell/extensions/cutecat-panel/">
     <key name="icon" type="i">
-      <range min="0" max="2"/>
+      <range min="0" max="2" />
       <default>0</default>
       <summary>Panel icon</summary>
       <description>0: black Apple; 1: white Apple; 2: GNOME logo.</description>
     </key>
-    <key name="icon-size" type="i">
-      <range min="16" max="28"/>
-      <default>24</default>
+    <key name="menu-icon-size" type="i">
+      <range min="16" max="32" />
+      <default>28</default>
       <summary>Panel icon size in logical pixels</summary>
     </key>
     <key name="iso-format" type="b">
       <default>true</default>
       <summary>Show ISO date, time and weekday</summary>
     </key>
-    <key name="move-right" type="b">
-      <default>false</default>
+    <key name="move-clock-right" type="b">
+      <default>true</default>
       <summary>Move the clock next to Quick Settings</summary>
     </key>
     <key name="move-workspaces-right" type="b">
       <default>true</default>
       <summary>Move the workspace indicator before the right-side status icons</summary>
     </key>
+    <key name="clock-key-migrated" type="b">
+      <default>false</default>
+      <summary>The renamed clock position preference has been imported</summary>
+    </key>
     <key name="settings-migrated" type="b">
       <default>false</default>
       <summary>Previous extension preferences have been imported</summary>
     </key>
+    <key name="legacy-tray-enabled" type="b">
+      <default>true</default>
+      <summary>Enable legacy tray icons support</summary>
+    </key>
+    <key name="icon-saturation" type="d">
+      <default>0.0</default>
+      <summary>Saturation</summary>
+    </key>
+    <key name="icon-brightness" type="d">
+      <default>0.0</default>
+      <summary>Brightness</summary>
+    </key>
+    <key name="icon-contrast" type="d">
+      <default>0.0</default>
+      <summary>Contrast</summary>
+    </key>
+    <key name="icon-opacity" type="i">
+      <default>255</default>
+      <summary>Opacity</summary>
+    </key>
+    <key name="indicator-icon-size" type="i">
+      <default>0</default>
+      <summary>Icon size</summary>
+      <description>Icon size in pixel</description>
+    </key>
+    <key name="compact-mode-enabled" type="b">
+      <default>true</default>
+      <summary>Compact Mode</summary>
+      <description>Reduces the Spacing Between Indicators</description>
+    </key>
+    <key name="tray-pos" type="s">
+      <default>"right"</default>
+      <summary>Position in tray</summary>
+      <description>Set where the Icon tray should appear in Gnome tray</description>
+    </key>
+    <key name="tray-order" type="i">
+      <default>0</default>
+      <summary>Order in tray</summary>
+      <description>Set where the Icon tray should appear among other trays</description>
+    </key>
+    <key name="custom-icons" type="a(sss)">
+      <default>[]</default>
+      <summary>Custom icons</summary>
+      <description>Replace any icons with custom icons from themes</description>
+    </key>
+    <key name="unified-settings-migrated" type="b">
+      <default>false</default>
+      <summary>Previous panel and indicator settings have been imported into the unified schema</summary>
+    </key>
   </schema>
-  <!-- Read-only migration bridge. Never used to write the old settings paths. -->
+  <!-- Read-only migration bridge: old names below are required to read existing paths. -->
   <schema id="org.gnome.shell.extensions.cutecat-panel.legacy">
-    <key name="icon" type="i"><range min="0" max="2"/><default>0</default></key>
-    <key name="icon-size" type="i"><range min="16" max="28"/><default>24</default></key>
-    <key name="iso-format" type="b"><default>true</default></key>
-    <key name="move-right" type="b"><default>false</default></key>
-    <key name="move-workspaces-right" type="b"><default>true</default></key>
+    <key name="icon" type="i">
+      <range min="0" max="2" />
+      <default>0</default>
+    </key>
+    <key name="icon-size" type="i">
+      <range min="16" max="28" />
+      <default>24</default>
+    </key>
+    <key name="iso-format" type="b">
+      <default>true</default>
+    </key>
+    <key name="move-right" type="b">
+      <default>false</default>
+    </key>
+    <key name="move-workspaces-right" type="b">
+      <default>true</default>
+    </key>
+  </schema>
+  <!--Read-only bridge for pre-2.2 AppIndicator settings; no UI uses this schema.-->
+  <schema id="org.gnome.shell.extensions.cutecat-panel.legacy-indicators">
+    <key name="legacy-tray-enabled" type="b">
+      <default>true</default>
+      <summary>Enable legacy tray icons support</summary>
+    </key>
+    <key name="icon-saturation" type="d">
+      <default>0.0</default>
+      <summary>Saturation</summary>
+    </key>
+    <key name="icon-brightness" type="d">
+      <default>0.0</default>
+      <summary>Brightness</summary>
+    </key>
+    <key name="icon-contrast" type="d">
+      <default>0.0</default>
+      <summary>Contrast</summary>
+    </key>
+    <key name="icon-opacity" type="i">
+      <default>255</default>
+      <summary>Opacity</summary>
+    </key>
+    <key name="icon-size" type="i">
+      <default>0</default>
+      <summary>Icon size</summary>
+      <description>Icon size in pixel</description>
+    </key>
+    <key name="compact-mode-enabled" type="b">
+      <default>true</default>
+      <summary>Compact Mode</summary>
+      <description>Reduces the Spacing Between Indicators</description>
+    </key>
+    <key name="tray-pos" type="s">
+      <default>"right"</default>
+      <summary>Position in tray</summary>
+      <description>Set where the Icon tray should appear in Gnome tray</description>
+    </key>
+    <key name="tray-order" type="i">
+      <default>0</default>
+      <summary>Order in tray</summary>
+      <description>Set where the Icon tray should appear among other trays</description>
+    </key>
+    <key name="custom-icons" type="a(sss)">
+      <default>[]</default>
+      <summary>Custom icons</summary>
+      <description>Replace any icons with custom icons from themes</description>
+    </key>
   </schema>
 </schemalist>

@@ -33,9 +33,45 @@ function spawnCommand(argv) {
     }
 }
 
+// Visually centre Latin capitals without changing the font, font size or
+// baseline between words (including descenders). St.Label centres the Pango
+// logical line, which leaves Latin caps higher than adjacent CJK glyphs.
+export function createMenuLabel(text, metricsCache = new Map()) {
+    const title = new St.Label({text, y_align: Clutter.ActorAlign.CENTER,
+        style_class: 'cutecat-panel-global-label'});
+    const sync = () => {
+        if (!/\p{Script=Latin}/u.test(text) ||
+            /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text)) {
+            title.clutter_text.translation_y = 0;
+            return;
+        }
+        const layout = title.clutter_text.get_layout();
+        const key = `${layout.get_font_description()?.to_string() ?? title.clutter_text.font_name}:` +
+            `${layout.get_context().get_language()?.to_string() ?? ''}`;
+        let offset = metricsCache.get(key);
+        if (offset === undefined) {
+            const reference = layout.copy();
+            reference.set_width(-1);
+            const centre = sample => {
+                reference.set_text(sample, -1);
+                const [ink, logical] = reference.get_pixel_extents();
+                return ink.y + ink.height / 2 - logical.y - logical.height / 2;
+            };
+            offset = Math.round(-centre('H'));
+            if (metricsCache.size >= 8) metricsCache.clear();
+            metricsCache.set(key, offset);
+        }
+        title.clutter_text.translation_y = offset;
+    };
+    title.connect_after('style-changed', sync);
+    title.clutter_text.connectObject('notify::font-name', sync, title);
+    sync();
+    return title;
+}
+
 const CutecatAppMenuButton = GObject.registerClass(
   class CutecatAppMenuButton extends PanelMenu.Button {
-    _init(label, children, appInstance = null, targetWindow = null) {
+    _init(label, children, appInstance = null, targetWindow = null, metricsCache = new Map()) {
       super._init(0, label, true);
       this.setMenu(new MainMenu(this));
       this._delegate = this;
@@ -47,11 +83,7 @@ const CutecatAppMenuButton = GObject.registerClass(
       this._destroyed = false;
       targetWindow?.connectObject?.('unmanaged', () => this._onTargetUnmanaged(), this);
 
-      let title = new St.Label({
-          text: label,
-          y_align: Clutter.ActorAlign.CENTER,
-          style_class: 'cutecat-panel-global-label'
-      });
+      const title = createMenuLabel(label, metricsCache);
       this.add_child(title);
       
       this._buildSubMenu(children, this.menu);
@@ -314,6 +346,7 @@ export class MenuManager {
     constructor(uuid) {
         this.uuid = uuid;
         this._buttons = [];
+        this._labelMetrics = new Map();
         this._blacklist = ['gjs', 'org.gnome.gjs', 'gnome-shell', 'mutter', 'nautilus', 'org.gnome.nautilus'];
 
         this._window = undefined;
@@ -500,7 +533,7 @@ export class MenuManager {
 
         try {
             menuData.forEach((item, index) => {
-                const button = new CutecatAppMenuButton(item.label, item.children, detectedApp, window);
+                const button = new CutecatAppMenuButton(item.label, item.children, detectedApp, window, this._labelMetrics);
                 this._buttons.push(button);
                 Main.panel.addToStatusArea(`${this.uuid}-${index}`, button, index + 1, 'left');
             });
@@ -526,5 +559,6 @@ export class MenuManager {
         this._focusId = 0;
         this._window = null;
         this.clear();
+        this._labelMetrics.clear();
     }
 }

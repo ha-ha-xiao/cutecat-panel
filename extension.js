@@ -9,6 +9,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 import {MainMenu} from './alignedMenu.js';
 import {MenuManager} from './menuManager.js';
+import {IndicatorManager} from './indicators/manager.js';
 import {PanelLayout} from './panelLayout.js';
 import {getPanelSettings} from './settings.js';
 import * as Util from 'resource:///org/gnome/shell/misc/util.js';
@@ -31,7 +32,7 @@ class CutecatPanelButton extends PanelMenu.Button {
         this.add_child(this._icon);
         this._settings.connectObject(
             'changed::icon', () => this._syncIcon(),
-            'changed::icon-size', () => this._syncIcon(), this);
+            'changed::menu-icon-size', () => this._syncIcon(), this);
         this._syncIcon();
 
         this._systemActions = SystemActions.getDefault();
@@ -79,7 +80,7 @@ class CutecatPanelButton extends PanelMenu.Button {
 
     _syncIcon() {
         this._icon.gicon = this._icons[this._settings.get_int('icon')];
-        this._icon.icon_size = this._settings.get_int('icon-size');
+        this._icon.icon_size = this._settings.get_int('menu-icon-size');
     }
 
     _userSession() {
@@ -126,6 +127,8 @@ export default class CutecatPanelExtension extends Extension {
             this._menuManager.start();
             this._panelLayout = new PanelLayout(settings);
             this._panelLayout.enable();
+            this._indicators = new IndicatorManager(this, settings);
+            this._indicators.enable();
         } catch (error) {
             this.disable();
             throw error;
@@ -133,6 +136,8 @@ export default class CutecatPanelExtension extends Extension {
     }
 
     disable() {
+        this._indicators?.destroy();
+        this._indicators = null;
         this._panelLayout?.disable();
         this._panelLayout = null;
         this._menuManager?.destroy();

@@ -3,3 +3,11 @@ Upstream: https://github.com/ShiroOSL/global-menu-for-gnome
 The adapted application-menu component is distributed under GNU GPL version 3; see LICENSE.
 Other cutecat-panel files retain their individual SPDX declarations.
 The original system-menu implementation and optional custom menus were not imported.
+
+indicators/ is adapted from AppIndicator and KStatusNotifierItem Support v66.
+Upstream: https://github.com/ubuntu/gnome-shell-extension-appindicator
+The original component is GNU GPL version 2 or later; the combined extension
+is distributed under GPL version 3. Original source notices are retained.
+The independent extension entry point, metadata and standalone prefs wrapper
+were not imported. Lifecycle, cancellation, positioning and preferences code
+have been adapted for CuteCat Panel and GNOME Shell 51.

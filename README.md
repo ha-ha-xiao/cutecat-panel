@@ -1,15 +1,17 @@
 # cutecat-panel@extension
 
-CuteCat Panel 2.0.0，适用于 GNOME Shell 51。将原 main-menu 和 ISO Panel Clock 合并为一个扩展，只有一个 UUID、一个偏好设置窗口和一份设置 schema 文件。
+CuteCat Panel 2.2.0，适用于 GNOME Shell 51。将原 main-menu 和 ISO Panel Clock 合并为一个扩展，只有一个 UUID 和一个偏好设置窗口。现已加入 AppIndicator / KStatusNotifierItem 及传统 XEmbed 托盘支持。
 
 ## 功能
 
 - 左侧系统菜单：设置、重启、关机、注销；跟随系统主题与权限，保留系统确认流程。
 - 应用菜单栏：应用名、文件、编辑、查看、前往、窗口、帮助。随焦点窗口更新。
-- 三种图标：黑苹果、白苹果、GNOME 标志；尺寸 16–28 逻辑像素，默认黑苹果、24 像素。
+- 三种图标：黑苹果、白苹果、GNOME 标志；尺寸 16–32 逻辑像素，默认黑苹果、28 像素。
 - ISO 日期时间与星期，默认开启，格式为 `YYYY-MM-DD    HH:MM    星期`。
-- 将时钟放在快捷设置旁，默认关闭。
+- 将时钟放在快捷设置旁，键名为 `move-clock-right`，默认开启。
 - 将原生工作区指示器放在右侧状态图标之前，默认开启；保留系统点击、滚动、动画与键盘行为。
+- AppIndicator / KStatusNotifierItem：图标、状态、提示标签、DBusMenu、激活、次级激活及滚动。传统 XEmbed 托盘经系统 Xwayland 显示。
+- 托盘的紧凑模式、位置、顺序、大小、透明度、饱和度、亮度、对比度及自定义图标。
 - 简体中文和英文界面，所有选项即时生效。
 
 应用菜单是通用快捷键模板，具体效果取决于应用，不读取应用导出的真实菜单。“退出应用”关闭当前窗口；未实现的压缩、制作副本和视图切换继续置灰。“打开方式”发送 Shift+F10 后发送 h，效果取决于应用及语言。
@@ -22,7 +24,7 @@ CuteCat Panel 2.0.0，适用于 GNOME Shell 51。将原 main-menu 和 ISO Panel 
 gnome-extensions install --force ./cutecat-panel@extension.shell-extension.zip
 ```
 
-如果旧版仍在使用，停用 `main-menu@extension`、`iso-panel-clock@extension`，避免重复菜单和互相调整时钟位置。需要时也停用提供重复系统/应用菜单的 Logo Menu 或 Global Menu。
+如果旧版仍在使用，停用 `main-menu@extension`、`iso-panel-clock@extension` 和 `appindicatorsupport@rgcjonas.gmail.com`，再启用合并版。一个会话总线只能有一个 StatusNotifierWatcher；其他托盘宿主占用时，本扩展等待它释放名称。需要时也停用提供重复系统/应用菜单的 Logo Menu 或 Global Menu。
 
 注销并重新登录 GNOME 后启用：
 
@@ -33,9 +35,22 @@ gnome-extensions prefs cutecat-panel@extension
 
 更新已经加载的 JavaScript 也需要重新登录。系统菜单需要 `gnome-control-center` 和 `gnome-session-quit`。
 
-第一次启用或打开首选项时，会导入两套旧设置中用户明确修改过的值；已经明确设置的新值优先。迁移不依赖旧扩展文件或旧 schema，也不修改旧设置。新 schema 中的 relocatable `legacy` 段仅用于读取旧路径，属于必要的兼容代码。
+所有运行时设置已统一到 `org.gnome.shell.extensions.cutecat-panel`，只保留一个 XML 文件。首次启用或打开首选项时，一次性导入旧版明确修改过的主菜单和托盘设置；已明确设置的新值优先。迁移不修改旧设置，也不依赖旧扩展文件。XML 内两个无固定路径的兼容 schema 只用于读取旧键，不作为运行时设置或额外偏好页面。
 
-确认新版正常后可卸载原来的两个扩展。此发布目录和安装包均不包含它们的独立入口、旧翻译文件或旧 schema 文件。本次交付不修改其他历史任务目录、当前桌面的安装目录或配置。
+原 `move-right` 已从活动 schema 删除，新的 `move-clock-right` 默认 `true`。明确设置过的旧键值会一次性迁移；旧键未设置时直接使用新默认值。迁移后重置新键会恢复 `true`，不会再次导入旧值。
+
+原来重名的两个 `icon-size` 现在区分为：
+
+| 新键 | 用途 | 默认值 | 范围 |
+| --- | --- | --- | --- |
+| `menu-icon-size` | 主菜单图标 | 28 | 16–32 逻辑像素 |
+| `indicator-icon-size` | 应用托盘图标 | 0（系统默认） | 沿用原托盘行为 |
+
+其余 AppIndicator 键名、类型和默认值不变，当前明确设置的 10 个值会一次性迁入统一路径。两个尺寸设置仍然互不影响。旧版主菜单尺寸如明确设置为 24，会保留为 24；在新键上重置默认即可使用 28。图标实际分配高度仍受 Shell 主题的面板高度约束，设置上限不会强制增高整个面板。
+
+应用菜单英文文字通过实际字体的 Pango 大写字形度量做垂直补偿，修正相对中文偏高的问题；保持原字体、字号和单词之间的共同基线。中文和中英混合标签保持原位置。度量按字体缓存，缓存最多 8 项，停用时清空；不添加定时器或每帧测量。
+
+确认新版正常后可卸载原来的三个独立扩展。此发布目录和安装包均不包含它们的独立入口、旧翻译文件或旧 schema 文件。本次交付不修改其他历史任务目录、当前桌面的安装目录或配置。
 
 ## 资源管理
 
@@ -49,10 +64,13 @@ gnome-extensions prefs cutecat-panel@extension
 - `menuManager.js`、`alignedMenu.js`、`folderOperations.js`：应用菜单、定位、异步文件夹操作。
 - `panelLayout.js`：ISO 时钟及面板位置管理。
 - `settings.js`、`schemas/`：统一设置与一次性迁移。
-- `prefs.js`、`po/`、`locale/`：偏好设置及翻译。
+- `prefs.js`、`po/`、`locale/`：统一偏好设置及翻译。
+- `indicators/`：移植自 AppIndicator Support v66 的协议、图标、托盘、菜单、发现工具及偏好页面；不含独立扩展入口或旧 metadata。
 - `Resources/`、`stylesheet.css`：图标及局部样式。
 
 构建安装包：
+
+发布元数据只维护整数 `version`，不再添加 `version-name`。
 
 ```sh
 ./tests/build.sh
@@ -74,10 +92,16 @@ python3 tests/run-integration.py /tmp/cutecat-panel-results
 
 需要 Node.js（语法检查）、GJS、Python 3、GNOME Shell 51、GTK 4/libadwaita、gettext、GSettings、`dbus-run-session` 及创建本地套接字的权限。测试使用临时配置、独立 D-Bus 和无头 Wayland 显示，不安装到当前桌面。电源操作被拦截，启动命令由测试桩接收。
 
-覆盖菜单定位、缩放、键盘、快捷键、权限、异步文件操作、真实 GTK 偏好窗口、对象回收、三个布局开关全部组合、会话面板重建、异常回滚、真实整分钟更新，以及 1,000 次完整启停中的信号、idle、控件和内存采样。详见交付的检查报告和测试结果。
+覆盖菜单定位、缩放、键盘、快捷键、权限、异步文件操作、真实中英文 GTK 偏好窗口、10 个托盘值保留与双向绑定、对象回收、单一活动 schema 与旧设置迁移、图标默认值/边界、实际面板中英文对齐、两种字体及 1×/2× 缩放、三个布局开关全部组合、会话面板重建、异常回滚和真实整分钟更新。另有 1,000 次完整启停采样及 100 次真实异步 SNI 注册/启停。详见交付的检查报告和测试结果。
+
+真实 XEmbed / Xwayland 验证（额外需要 GTK 3 的 Python GI 绑定和 Xwayland）：
+
+```sh
+CUTECAT_PANEL_TEST_LEGACY_ONLY=1 python3 tests/run-integration.py /tmp/cutecat-panel-legacy-results
+```
 
 仅声明支持 GNOME Shell 51；使用了面板内部接口，升级 GNOME 大版本后应重新验证。有限时长的验证不能覆盖所有第三方扩展、主题和长期运行组合。
 
 ## 许可
 
-GNU GPL 第 3 版，见 `LICENSE`、`NOTICE` 及各源码 SPDX 标记。应用菜单移植自 Global Menu for GNOME 第 15 版；三个 SVG 保留原 Logo Menu 资源及内嵌元数据。
+GNU GPL 第 3 版，见 `LICENSE`、`NOTICE` 及各源码 SPDX 标记。应用菜单移植自 Global Menu for GNOME 第 15 版；托盘模块移植自 Ubuntu AppIndicator Support v66（GPL-2.0-or-later），保留来源和许可声明；三个 SVG 保留原 Logo Menu 资源及内嵌元数据。

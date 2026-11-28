@@ -41,7 +41,7 @@ export class PanelLayout {
 
         try {
             this._formatId = this._settings.connect('changed::iso-format', () => this._updateFormat());
-            this._positionId = this._settings.connect('changed::move-right', () => this._updatePosition());
+            this._positionId = this._settings.connect('changed::move-clock-right', () => this._updatePosition());
             this._workspacePositionId = this._settings.connect('changed::move-workspaces-right',
                 () => this._updateWorkspacePosition());
             // The panel registers its handler before extensions are enabled.
@@ -139,7 +139,7 @@ export class PanelLayout {
     }
 
     _updatePosition(sessionUpdated = false) {
-        if (!this._settings.get_boolean('move-right')) {
+        if (!this._settings.get_boolean('move-clock-right')) {
             this._restorePosition();
             return;
         }
