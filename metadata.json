@@ -7,5 +7,5 @@
   ],
   "gettext-domain": "cutecat-panel",
   "settings-schema": "org.gnome.shell.extensions.cutecat-panel",
-  "version": 8
+  "version": 9
 }

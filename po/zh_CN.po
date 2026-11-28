@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: cutecat-panel 2.3.0\n"
+"Project-Id-Version: cutecat-panel 2.3.1\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-28 13:47+0800\n"
 "PO-Revision-Date: 2026-11-28 18:00+0800\n"

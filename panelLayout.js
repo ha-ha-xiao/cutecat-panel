@@ -128,6 +128,15 @@ export class PanelLayout {
         const {dateMenu, original, box} = this._state;
         const label = new St.Label({style_class: 'clock'});
         this._label = label;
+        this._formatActive = true;
+        label.connect('destroy', () => {
+            if (this._label !== label)
+                return;
+            // Shell can destroy panel actors before the extension is disabled.
+            this._disconnectClock();
+            this._label = null;
+            this._lastMarkup = null;
+        });
         label.clutter_text.y_align = Clutter.ActorAlign.CENTER;
         label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         this._clockId = dateMenu._clock.connect('notify::clock', () => this._tick());
@@ -182,6 +191,8 @@ export class PanelLayout {
     }
 
     _tick() {
+        if (!this._label)
+            return;
         const now = GLib.DateTime.new_now_local();
         const dateTime = GLib.markup_escape_text(now.format('%Y-%m-%d    %H:%M'), -1);
         const weekday = GLib.markup_escape_text(now.format('%A'), -1);
@@ -199,20 +210,26 @@ export class PanelLayout {
         }
     }
 
-    _restoreFormat() {
-        if (!this._label)
+    _disconnectClock() {
+        if (!this._clockId && !this._timezoneId)
             return;
-
         const wallClock = this._state.dateMenu._clock;
         if (this._clockId)
             wallClock.disconnect(this._clockId);
         if (this._timezoneId)
             wallClock.disconnect(this._timezoneId);
         this._clockId = this._timezoneId = 0;
+    }
+
+    _restoreFormat() {
+        if (!this._formatActive)
+            return;
+        this._formatActive = false;
+        this._disconnectClock();
         this._lastMarkup = null;
         const {dateMenu, original, labelActor, visible} = this._state;
         dateMenu.label_actor = labelActor;
-        this._label.destroy();
+        this._label?.destroy();
         this._label = null;
         original.visible = visible;
     }

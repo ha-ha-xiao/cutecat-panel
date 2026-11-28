@@ -199,6 +199,22 @@ export async function runLayoutChecks(extension, check, delay) {
     assert(updates === 0, 'same-minute notifications trigger unnecessary label updates');
     stop();
     check(true, 'system clock/timezone updates reuse existing clock and skip identical markup');
+    extension.enable();
+    const retiring = extension._panelLayout;
+    const clockIds = [retiring._clockId, retiring._timezoneId];
+    retiring._label.destroy();
+    assert(retiring._label === null && !retiring._clockId && !retiring._timezoneId &&
+        clockIds.every(id => !GObject.signal_handler_is_connected(dateMenu._clock, id)),
+    'destroyed clock label retained a notification handler');
+    dateMenu._clock.notify('clock');
+    dateMenu._clock.notify('timezone');
+    retiring._tick();
+    settings.set_boolean('iso-format', false);
+    assert(dateMenu.label_actor === originalLabelActor, 'native clock accessibility was not restored');
+    settings.set_boolean('iso-format', true);
+    assert(retiring._label && /\d{4}-\d{2}-\d{2}/.test(retiring._label.text), 'clock did not recover after label destruction');
+    stop();
+    check(true, 'external clock label destruction disconnects notifications and permits safe recovery');
     const memory = [];
     const sample = async cycles => {
         System.gc();

@@ -21,7 +21,6 @@ import St from 'gi://St';
 
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as Panel from 'resource:///org/gnome/shell/ui/panel.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
 import * as AppIndicator from './appIndicator.js';
@@ -30,7 +29,8 @@ import * as SettingsManager from './settingsManager.js';
 import * as Util from './util.js';
 import * as DBusMenu from './dbusMenu.js';
 
-const DEFAULT_ICON_SIZE = Panel.PANEL_ICON_SIZE;
+// GNOME 51 no longer exports PANEL_ICON_SIZE from panel.js.
+const DEFAULT_ICON_SIZE = 16;
 
 function getClutterSettings() {
     return global.stage.context.get_settings();
@@ -201,12 +201,16 @@ class CutecatIndicatorBaseStatusIcon extends PanelMenu.Button {
         if (!settings.get_boolean('compact-mode-enabled'))
             return null; // drop to default -natural-hpadding.
 
-        return '-natural-hpadding: 10px';
+        return '-minimum-hpadding: 10px; -natural-hpadding: 10px';
     }
 
     _updateCompactMode() {
-        this._icon.set_style(AppIndicator.IconActor.DEFAULT_STYLE);
+        if (this._icon instanceof AppIndicator.IconActor)
+            this._icon._updateIconSize();
         this.set_style(CutecatIndicatorBaseStatusIcon.DEFAULT_STYLE);
+        // These custom theme properties are consumed by ButtonBox's JS layout.
+        // Invalidate its cached width even when the icon's CSS size is unchanged.
+        this.queue_relayout();
     }
 
     _updateSaturation() {

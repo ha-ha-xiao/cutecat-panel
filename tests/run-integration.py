@@ -33,6 +33,7 @@ with tempfile.TemporaryDirectory(prefix='cutecat-panel-test-') as temporary:
     shutil.copy(source / 'tests/indicator-checks.js', driver / 'indicator-checks.js')
     shutil.copy(source / 'tests/legacy-checks.js', driver / 'legacy-checks.js')
     shutil.copy(source / 'tests/text-alignment-checks.js', driver / 'text-alignment-checks.js')
+    shutil.copy(source / 'tests/compact-checks.js', driver / 'compact-checks.js')
     (driver / 'metadata.json').write_text(json.dumps({
         'uuid': 'test@cutecat-panel', 'name': 'Disposable test driver',
         'description': 'Main menu integration tests', 'shell-version': ['51'],
@@ -52,6 +53,7 @@ with tempfile.TemporaryDirectory(prefix='cutecat-panel-test-') as temporary:
         'CUTECAT_PANEL_TEST_RESULT': str(destination / 'results.json'),
         'CUTECAT_PANEL_FONT_METRICS': str(destination / 'font-metrics.json'),
         'CUTECAT_PANEL_FONT_SCREENSHOT': str(destination / 'font-alignment.png'),
+        'CUTECAT_PANEL_COMPACT_METRICS': str(destination / 'compact-metrics.json'),
         'CUTECAT_PANEL_TEST_SCREENSHOT': str(destination / 'menu.png'),
         'CUTECAT_PANEL_TEST_COMMANDS': str(root / 'commands.log'),
         'CUTECAT_PANEL_TEST_FOLDER': str(root / 'folders'),
@@ -66,6 +68,11 @@ with tempfile.TemporaryDirectory(prefix='cutecat-panel-test-') as temporary:
                        ('disable-user-extensions', 'false'), ('allow-extension-installation', 'true'),
                        ('welcome-dialog-last-shown-version', "'51.1'")]:
         subprocess.run(['gsettings', 'set', 'org.gnome.shell', key, value], env=env, check=True)
+    initial_compact = env.get('CUTECAT_PANEL_TEST_COMPACT_STATE')
+    if initial_compact in ('true', 'false'):
+        subprocess.run(['gsettings', '--schemadir', str(source / 'schemas'), 'set',
+                        'org.gnome.shell.extensions.cutecat-panel', 'compact-mode-enabled', initial_compact],
+                       env=env, check=True)
     with (destination / 'shell.log').open('w') as log:
         try:
             completed = subprocess.run([
@@ -80,13 +87,17 @@ with tempfile.TemporaryDirectory(prefix='cutecat-panel-test-') as temporary:
     if not result_file.exists():
         sys.exit(f'Test driver did not finish (exit {completed.returncode}); see {destination / "shell.log"}')
     results = json.loads(result_file.read_text())
+    errors = [line for line in (destination / 'shell.log').read_text().splitlines()
+              if 'CRITICAL' in line or 'JS ERROR' in line]
     print(json.dumps({'checks': len(results), 'failures': [item for item in results if not item['passed']],
+                      'criticalOrJSErrorCount': len(errors),
                       'last': results[-1]['name'] if results else None}, ensure_ascii=False, indent=2))
-    marker = ('text alignment suite complete' if env.get('CUTECAT_PANEL_TEST_TEXT_ONLY') else
+    marker = ('compact suite complete' if env.get('CUTECAT_PANEL_TEST_COMPACT_ONLY') else
+              'text alignment suite complete' if env.get('CUTECAT_PANEL_TEST_TEXT_ONLY') else
               'renamed GTypes smoke complete' if env.get('CUTECAT_PANEL_TEST_TYPES_ONLY') else
               'preferences only complete' if env.get('CUTECAT_PANEL_TEST_PREFS_ONLY') else
               'legacy suite complete' if env.get('CUTECAT_PANEL_TEST_LEGACY_ONLY') else
               'real minute boundary updates ISO time and cleanup still succeeds' if env.get('CUTECAT_PANEL_TEST_LAYOUT_ONLY') else
               'indicator suite complete')
     finished = any(item['name'] == marker for item in results)
-    sys.exit(0 if completed.returncode == 0 and finished and all(item['passed'] for item in results) else 1)
+    sys.exit(0 if completed.returncode == 0 and finished and not errors and all(item['passed'] for item in results) else 1)

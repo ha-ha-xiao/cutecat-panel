@@ -99,6 +99,11 @@ export default class TestDriver extends Extension {
         const loaded = Main.extensionManager.lookup('cutecat-panel@extension');
         check(loaded?.stateObj?._button, 'GNOME 51 extension loaded', JSON.stringify(loaded?.errors));
         const extension = loaded.stateObj;
+        if (GLib.getenv('CUTECAT_PANEL_TEST_THEME')) {
+            Main.setThemeStylesheet(GLib.getenv('CUTECAT_PANEL_TEST_THEME'));
+            Main.loadTheme();
+            await delay(200);
+        }
         if (GLib.getenv('CUTECAT_PANEL_TEST_TEXT_ONLY')) {
             await runTextAlignmentChecks(extension, check, delay);
             check(true, 'text alignment suite complete');
@@ -123,9 +128,9 @@ export default class TestDriver extends Extension {
             return;
         }
 
-        if (GLib.getenv('CUTECAT_PANEL_TEST_INDICATORS_ONLY')) {
+        if (GLib.getenv('CUTECAT_PANEL_TEST_INDICATORS_ONLY') || GLib.getenv('CUTECAT_PANEL_TEST_COMPACT_ONLY')) {
             await runIndicatorChecks(extension, check, delay);
-            check(true, 'indicator suite complete');
+            check(true, GLib.getenv('CUTECAT_PANEL_TEST_COMPACT_ONLY') ? 'compact suite complete' : 'indicator suite complete');
             return;
         }
         for (const legacyName of ['Gjs_MainMenuButton', 'Gjs_TopLevelMenuButton']) {

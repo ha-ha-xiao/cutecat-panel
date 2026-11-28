@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
 import System from 'system';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {runCompactChecks} from './compact-checks.js';
 
 export async function runLegacyChecks(extension, check, delay) {
     Main.overview.hide();
@@ -24,6 +25,7 @@ export async function runLegacyChecks(extension, check, delay) {
         await wait(() => Icons.getTrayIcons().length > 0, `real XEmbed icon missing; DISPLAY=${GLib.getenv('DISPLAY')}`);
         check(Icons.getTrayIcons()[0].icon.constructor.name.includes('TrayIcon'), 'real GTK3 XEmbed client embeds into native Shell TrayIcon');
         await delay(200);
+        await runCompactChecks(Icons.getTrayIcons()[0], settings, check, delay, 'XEmbed');
         settings.set_int('indicator-icon-size', 22);
         await delay(100);
         check(Icons.getTrayIcons()[0].icon.width >= 22, 'legacy XEmbed icon size updates live');

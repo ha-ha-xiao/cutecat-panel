@@ -5,6 +5,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import System from 'system';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {runCompactChecks} from './compact-checks.js';
 
 export async function runIndicatorChecks(extension, check, delay) {
     const load = file => import(extension.dir.get_child('indicators').get_child(file).get_uri());
@@ -94,6 +95,15 @@ export async function runIndicatorChecks(extension, check, delay) {
             'double-click detection reads current Clutter context settings');
         await wait(() => icon.visible && !!icon.icon.gicon, 'icon image was not loaded');
         check(true, 'SNI D-Bus registration creates a visible real panel icon');
+        await wait(() => icon._label?.text === item.XAyatanaLabel, 'SNI test label did not finish loading');
+        await runCompactChecks(icon, settings, check, delay);
+        if (GLib.getenv('CUTECAT_PANEL_TEST_COMPACT_ONLY')) {
+            itemExport.unexport(); menuExport.unexport();
+            exported = false;
+            fakeConnection.close_sync(null);
+            await wait(() => Icons.getAppIndicatorIcons().length === 0, 'compact test service exit kept icon');
+            return;
+        }
         await wait(() => icon.menu.numMenuItems > 0, 'D-Bus menu was not rendered');
         assert(icon.menu._getMenuItems()[0].label.text.includes('Test action'), 'menu label differs');
         icon.menu._getMenuItems()[0].activate(null);
