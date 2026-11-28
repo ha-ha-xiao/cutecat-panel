@@ -1,6 +1,6 @@
 # cutecat-panel@extension
 
-CuteCat Panel 2.2.0，适用于 GNOME Shell 51。将原 main-menu 和 ISO Panel Clock 合并为一个扩展，只有一个 UUID 和一个偏好设置窗口。现已加入 AppIndicator / KStatusNotifierItem 及传统 XEmbed 托盘支持。
+CuteCat Panel 2.3.0，适用于 GNOME Shell 51。将原 main-menu 和 ISO Panel Clock 合并为一个扩展，只有一个 UUID 和一个偏好设置窗口。现已加入 AppIndicator / KStatusNotifierItem 及传统 XEmbed 托盘支持。
 
 ## 功能
 
@@ -35,9 +35,9 @@ gnome-extensions prefs cutecat-panel@extension
 
 更新已经加载的 JavaScript 也需要重新登录。系统菜单需要 `gnome-control-center` 和 `gnome-session-quit`。
 
-所有运行时设置已统一到 `org.gnome.shell.extensions.cutecat-panel`，只保留一个 XML 文件。首次启用或打开首选项时，一次性导入旧版明确修改过的主菜单和托盘设置；已明确设置的新值优先。迁移不修改旧设置，也不依赖旧扩展文件。XML 内两个无固定路径的兼容 schema 只用于读取旧键，不作为运行时设置或额外偏好页面。
+所有设置都位于 `org.gnome.shell.extensions.cutecat-panel`，只保留一个 XML、一个 schema 和 15 个实际使用的键。旧 schema、三个迁移标记及一次性导入代码已删除；不再读取独立扩展的设置路径。已经保存在当前统一路径中的值会继续保留，未设置的键使用当前默认值。
 
-原 `move-right` 已从活动 schema 删除，新的 `move-clock-right` 默认 `true`。明确设置过的旧键值会一次性迁移；旧键未设置时直接使用新默认值。迁移后重置新键会恢复 `true`，不会再次导入旧值。
+`move-clock-right` 默认 `true`，不再支持旧键 `move-right`。
 
 原来重名的两个 `icon-size` 现在区分为：
 
@@ -46,7 +46,7 @@ gnome-extensions prefs cutecat-panel@extension
 | `menu-icon-size` | 主菜单图标 | 28 | 16–32 逻辑像素 |
 | `indicator-icon-size` | 应用托盘图标 | 0（系统默认） | 沿用原托盘行为 |
 
-其余 AppIndicator 键名、类型和默认值不变，当前明确设置的 10 个值会一次性迁入统一路径。两个尺寸设置仍然互不影响。旧版主菜单尺寸如明确设置为 24，会保留为 24；在新键上重置默认即可使用 28。图标实际分配高度仍受 Shell 主题的面板高度约束，设置上限不会强制增高整个面板。
+其余托盘键名、类型和默认值不变，两个尺寸设置互不影响。图标实际分配高度仍受 Shell 主题的面板高度约束，设置上限不会强制增高整个面板。
 
 应用菜单英文文字通过实际字体的 Pango 大写字形度量做垂直补偿，修正相对中文偏高的问题；保持原字体、字号和单词之间的共同基线。中文和中英混合标签保持原位置。度量按字体缓存，缓存最多 8 项，停用时清空；不添加定时器或每帧测量。
 
@@ -58,12 +58,14 @@ gnome-extensions prefs cutecat-panel@extension
 
 日期时间复用 GNOME 已有的 WallClock 通知，无额外分钟定时器；同一分钟的重复通知不重绘标签。系统时间、时区变化和唤醒均由系统时钟通知驱动。应用焦点变化合并为一个 idle 更新；新建文件夹使用可取消的异步 I/O。扩展不创建常驻后台进程。
 
+托盘模块直接使用 GNOME 51 的异步 D-Bus、字体/图标缩放和 Cogl 接口；已移除旧 Shell 的 API 探测、伪造 AppInfo 与进程命令行读取。GNOME 51 仍需要对多级 DBusMenu 分层管理子菜单，保留这部分实际功能，并在释放菜单客户端时恢复原生方法。XEmbed 是仍在使用的托盘协议，保留其设置和实现。
+
 ## 源码与构建
 
 - `extension.js`：入口、系统菜单、统一启停。
 - `menuManager.js`、`alignedMenu.js`、`folderOperations.js`：应用菜单、定位、异步文件夹操作。
 - `panelLayout.js`：ISO 时钟及面板位置管理。
-- `settings.js`、`schemas/`：统一设置与一次性迁移。
+- `schemas/`：统一设置及默认值。
 - `prefs.js`、`po/`、`locale/`：统一偏好设置及翻译。
 - `indicators/`：移植自 AppIndicator Support v66 的协议、图标、托盘、菜单、发现工具及偏好页面；不含独立扩展入口或旧 metadata。
 - `Resources/`、`stylesheet.css`：图标及局部样式。
@@ -78,7 +80,7 @@ gnome-extensions prefs cutecat-panel@extension
 
 ## 验证
 
-语法、schema、翻译及设置迁移检查：
+语法、schema、翻译及设置保持检查：
 
 ```sh
 ./tests/check.sh
@@ -92,7 +94,7 @@ python3 tests/run-integration.py /tmp/cutecat-panel-results
 
 需要 Node.js（语法检查）、GJS、Python 3、GNOME Shell 51、GTK 4/libadwaita、gettext、GSettings、`dbus-run-session` 及创建本地套接字的权限。测试使用临时配置、独立 D-Bus 和无头 Wayland 显示，不安装到当前桌面。电源操作被拦截，启动命令由测试桩接收。
 
-覆盖菜单定位、缩放、键盘、快捷键、权限、异步文件操作、真实中英文 GTK 偏好窗口、10 个托盘值保留与双向绑定、对象回收、单一活动 schema 与旧设置迁移、图标默认值/边界、实际面板中英文对齐、两种字体及 1×/2× 缩放、三个布局开关全部组合、会话面板重建、异常回滚和真实整分钟更新。另有 1,000 次完整启停采样及 100 次真实异步 SNI 注册/启停。详见交付的检查报告和测试结果。
+覆盖菜单定位、缩放、键盘、快捷键、权限、异步文件操作、真实中英文 GTK 偏好窗口、10 个托盘值保留与双向绑定、对象回收、唯一 schema、当前设置保持与重置、图标默认值/边界、实际面板中英文对齐、两种字体及 1×/2× 缩放、三个布局开关全部组合、会话面板重建、异常回滚和真实整分钟更新。托盘额外覆盖多级 D-Bus 菜单、ARGB 位图、双击、标签清除/恢复及菜单客户端重复销毁。另有 1,000 次完整启停采样及 100 次真实异步 SNI 注册/启停。详见交付的检查报告和测试结果。
 
 真实 XEmbed / Xwayland 验证（额外需要 GTK 3 的 Python GI 绑定和 Xwayland）：
 

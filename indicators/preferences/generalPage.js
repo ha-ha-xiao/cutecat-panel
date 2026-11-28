@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// AppIndicator settings keep their original schema, values and types.
+// Shares the panel's settings; tray values and types are unchanged.
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import Gio from 'gi://Gio';

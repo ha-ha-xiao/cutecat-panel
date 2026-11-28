@@ -25,6 +25,8 @@ export async function runIndicatorChecks(extension, check, delay) {
     const assert = (condition, message) => { if (!condition) throw new Error(message); };
     await wait(() => extension._indicators?._watcher?._everAcquiredName, 'watcher failed to acquire name');
     const settings = extension.getSettings();
+    check(Settings.getDefaultGSettings() === extension._button._settings,
+        'tray and panel directly share the current settings object');
     const original = Object.fromEntries(settings.settings_schema.list_keys().map(key => [key, settings.get_user_value(key)]));
     const fakeConnection = Gio.DBusConnection.new_for_address_sync(
         Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, null),
@@ -54,11 +56,19 @@ export async function runIndicatorChecks(extension, check, delay) {
         label: new GLib.Variant('s', '_Test action'),
         enabled: new GLib.Variant('b', true), visible: new GLib.Variant('b', true),
     };
+    const submenuProperties = {
+        ...menuProperties, label: new GLib.Variant('s', 'Submenu'),
+        'children-display': new GLib.Variant('s', 'submenu'),
+    };
+    const layoutNode = (id, properties, children = []) =>
+        new GLib.Variant('(ia{sv}av)', [id, properties, children]);
     const menu = {
         Version: 3, TextDirection: 'ltr', Status: 'normal', IconThemePath: [],
         GetLayout: () => [1, [0, {'children-display': new GLib.Variant('s', 'submenu')},
-            [new GLib.Variant('(ia{sv}av)', [1, menuProperties, []])]]],
-        GetGroupProperties: ids => ids.map(id => [id, id === 1 ? menuProperties : {}]),
+            [layoutNode(1, menuProperties), layoutNode(2, submenuProperties,
+                [layoutNode(3, submenuProperties, [layoutNode(4, menuProperties)])])]]],
+        GetGroupProperties: ids => ids.map(id => [id,
+            id === 0 ? {} : [2, 3].includes(id) ? submenuProperties : menuProperties]),
         GetProperty: (_id, name) => menuProperties[name] ?? new GLib.Variant('s', ''),
         AboutToShow: () => false, AboutToShowGroup: () => [[], []],
         Event: (id, event) => { events.push(['menu', id, event]); },
@@ -79,6 +89,9 @@ export async function runIndicatorChecks(extension, check, delay) {
     };
     try {
         let icon = await registerAndWait();
+        const clickEvent = time => ({get_coords: () => [5, 5], get_time: () => time});
+        check(icon._updateClickCount(clickEvent(1000)) === 1 && icon._updateClickCount(clickEvent(1001)) === 2,
+            'double-click detection reads current Clutter context settings');
         await wait(() => icon.visible && !!icon.icon.gicon, 'icon image was not loaded');
         check(true, 'SNI D-Bus registration creates a visible real panel icon');
         await wait(() => icon.menu.numMenuItems > 0, 'D-Bus menu was not rendered');
@@ -90,6 +103,32 @@ export async function runIndicatorChecks(extension, check, delay) {
         await icon._indicator.scroll(2, -3);
         check(events.some(event => event[0] === 'activate') && events.some(event => event[0] === 'secondary') &&
             events.filter(event => event[0] === 'scroll').length === 2, 'activation, middle click, scrolling and D-Bus menu dispatch');
+        await wait(() => icon.menu._getMenuItems().length === 2, 'submenu was not rendered');
+        await wait(() => icon.has_allocation(), 'tray icon has no allocation');
+        icon.menu.open({animate: false});
+        const submenu = icon.menu._getMenuItems()[1].menu;
+        submenu.open({animate: false});
+        const nested = submenu._getMenuItems()[0].menu;
+        nested.open({animate: false});
+        check(submenu.isOpen && nested.isOpen, 'nested DBus menus preserve their parent menu on GNOME 51');
+        nested._getMenuItems()[0].activate(null);
+        await wait(() => events.some(event => event[0] === 'menu' && event[1] === 4 && event[2] === 'clicked'),
+            'nested submenu action did not reach service');
+        icon.menu.close({animate: false});
+        const namedContent = icon.icon.content;
+        const pixmap = [16, 16, new Uint8Array(16 * 16 * 4).fill(255)];
+        item.IconName = '';
+        item.IconPixmap = [pixmap];
+        itemExport.emit_property_changed('IconName', new GLib.Variant('s', ''));
+        itemExport.emit_property_changed('IconPixmap', new GLib.Variant('a(iiay)', [pixmap]));
+        await wait(() => !icon.icon.gicon && icon.icon.content !== namedContent &&
+            icon.icon.content instanceof St.ImageContent, 'native pixmap image did not load');
+        check(true, 'ARGB pixmap loads through the GNOME 51 Cogl context API');
+        item.IconName = properties.IconName;
+        item.IconPixmap = [];
+        itemExport.emit_property_changed('IconName', new GLib.Variant('s', item.IconName));
+        itemExport.emit_property_changed('IconPixmap', new GLib.Variant('a(iiay)', []));
+        await wait(() => !!icon.icon.gicon, 'theme icon did not return after pixmap');
         const container = icon.container;
         for (let cycle = 0; cycle < 60; cycle++) {
             settings.set_string('tray-pos', ['left', 'center', 'right'][cycle % 3]);
@@ -112,6 +151,15 @@ export async function runIndicatorChecks(extension, check, delay) {
         itemExport.emit_property_changed('XAyatanaLabel', new GLib.Variant('s', 'Updated'));
         await wait(() => icon.visible && icon._label?.text === 'Updated', 'status/label update failed');
         check(true, 'SNI Passive/NeedsAttention, attention icon and Ayatana label update');
+        item.XAyatanaLabel = '';
+        itemExport.emit_property_changed('XAyatanaLabel', new GLib.Variant('s', ''));
+        await wait(() => !icon._label && !icon._labelBin, 'empty label did not release its actors');
+        item.XAyatanaLabel = 'Restored';
+        itemExport.emit_property_changed('XAyatanaLabel', new GLib.Variant('s', 'Restored'));
+        await wait(() => icon._label?.text === 'Restored' && icon._box.contains(icon._labelBin), 'label did not return');
+        check(true, 'tray labels clear and return using current actor APIs');
+        check(icon.menu._openedSubMenu === null,
+            'replacing a menu client releases the previous submenu reference');
         settings.set_int('icon-opacity', 128);
         settings.set_double('icon-saturation', 0.4);
         settings.set_double('icon-brightness', 0.2);
@@ -141,10 +189,16 @@ export async function runIndicatorChecks(extension, check, delay) {
         const oldManager = extension._indicators;
         const dog = oldManager._watchDog;
         const watcher = oldManager._watcher;
+        const oldMenu = icon.menu;
+        const oldClient = icon._menuClient;
+        const nativeSubmenuHandler = oldClient._nativeSubmenuHandler;
         extension.disable();
+        oldClient.destroy();
+        check(oldMenu._setOpenedSubMenu === nativeSubmenuHandler && !oldClient._submenuHandler,
+            'menu client restores the native handler and supports repeated destruction');
         await pending;
         assert(pendingSource.is_destroyed() && !dog._watcherId && watcher._cancellable.is_cancelled() &&
-            !Icons.getAppIndicatorIcons().length && !Settings.getDefault(), 'disable retained icon/watcher/settings');
+            !Icons.getAppIndicatorIcons().length && !Settings.getDefaultGSettings(), 'disable retained icon/watcher/settings');
         icon = null;
         check(true, 'disable cancels pending double-click and all watcher/tray resources');
         extension.enable();
@@ -187,7 +241,7 @@ export async function runIndicatorChecks(extension, check, delay) {
                 current.menu, current._menuClient, current._menuClient?._client].filter(Boolean))
                 weak.push(new WeakRef(object));
             extension.disable();
-            assert(!Icons.getAppIndicatorIcons().length && !Settings.getDefault(), 'asynchronous cycle retained UI/settings');
+            assert(!Icons.getAppIndicatorIcons().length && !Settings.getDefaultGSettings(), 'asynchronous cycle retained UI/settings');
             if (cycle % 25 === 0) await sample(cycle);
         }
         await delay(100); System.gc(); await delay(100); System.gc();

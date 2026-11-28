@@ -5,7 +5,7 @@ import * as Interfaces from './interfaces.js';
 import {TrayIconsManager} from './trayIconsManager.js';
 import {NameWatcher} from './util.js';
 import {Logger} from './logger.js';
-import {SettingsManager} from './settingsManager.js';
+import * as SettingsManager from './settingsManager.js';
 
 export class IndicatorManager {
     constructor(extension, settings) {
@@ -18,15 +18,13 @@ export class IndicatorManager {
             return;
         const extension = this._extension;
         this._context = {
-            metadata: extension.metadata,
             dir: extension.dir.get_child('indicators'),
             path: extension.dir.get_child('indicators').get_path(),
-            getSettings: () => this._settings,
         };
         try {
             Logger.init(extension);
             Interfaces.initialize(this._context);
-            SettingsManager.initialize(this._context);
+            SettingsManager.initialize(this._settings);
             this._watchDog = new NameWatcher(Watcher.WATCHER_BUS_NAME);
             this._watchDogId = this._watchDog.connect('vanished', () => {
                 if (!this._watcher)

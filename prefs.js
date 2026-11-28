@@ -4,7 +4,6 @@ import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
 import {addIndicatorPreferences} from './indicators/preferences.js';
-import {getPanelSettings} from './settings.js';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
@@ -34,7 +33,7 @@ export default class CutecatPanelPreferences extends ExtensionPreferences {
 
         // GSettings bindings are released when their target rows are finalized.
         // Keep settings alive for this window, without process-wide listeners.
-        window._settings = getPanelSettings(this);
+        window._settings = this.getSettings();
         window._settings.bind('icon', iconRow, 'selected', Gio.SettingsBindFlags.DEFAULT);
         window._settings.bind('menu-icon-size', sizeRow, 'value', Gio.SettingsBindFlags.DEFAULT);
 

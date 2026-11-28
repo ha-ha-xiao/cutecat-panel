@@ -571,13 +571,6 @@ export const DBusClient = GObject.registerClass({
 // PART TWO: "View" frontend implementation.
 // ////////////////////////////////////////////////////////////////////////
 
-// https://bugzilla.gnome.org/show_bug.cgi?id=731514
-// GNOME 3.10 and 3.12 can't open a nested submenu.
-// Patches have been written, but it's not clear when (if?) they will be applied.
-// We also don't know whether they will be backported to 3.10, so we will work around
-// it in the meantime. Offending versions can be clearly identified:
-const NEED_NESTED_SUBMENU_FIX = '_setOpenedSubMenu' in PopupMenu.PopupMenu.prototype;
-
 /**
  * Creates new wrapper menu items and injects methods for managing them at runtime.
  *
@@ -650,27 +643,17 @@ const MenuItemFactory = {
 
     _onOpenStateChanged(menu, open) {
         if (open) {
-            if (NEED_NESTED_SUBMENU_FIX) {
-                // close our own submenus
-                if (menu._openedSubMenu)
-                    menu._openedSubMenu.close(false);
-
-                // register ourselves and close sibling submenus
-                if (menu._parent._openedSubMenu && menu._parent._openedSubMenu !== menu)
-                    menu._parent._openedSubMenu.close(true);
-
-                menu._parent._openedSubMenu = menu;
-            }
+            // GNOME 51 tracks a single submenu at the root. DBusMenu permits
+            // multiple levels, so track siblings independently at each level.
+            menu._openedSubMenu?.close({animate: false});
+            if (menu._parent._openedSubMenu !== menu)
+                menu._parent._openedSubMenu?.close();
+            menu._parent._openedSubMenu = menu;
 
             this._dbusItem.handleEvent('opened', null, 0).catch(logError);
             this._dbusItem.sendAboutToShow();
         } else {
-            if (NEED_NESTED_SUBMENU_FIX) {
-                // close our own submenus
-                if (menu._openedSubMenu)
-                    menu._openedSubMenu.close(false);
-            }
-
+            menu._openedSubMenu?.close({animate: false});
             this._dbusItem.handleEvent('closed', null, 0).catch(logError);
         }
     },
@@ -859,8 +842,9 @@ export class Client extends Signals.EventEmitter {
         // cleanup: remove existing children (just in case)
         this._rootMenu.removeAll();
 
-        if (NEED_NESTED_SUBMENU_FIX)
-            menu._setOpenedSubMenu = this._setOpenedSubmenu.bind(this);
+        this._nativeSubmenuHandler = menu._setOpenedSubMenu;
+        this._submenuHandler = this._setOpenedSubmenu.bind(this);
+        menu._setOpenedSubMenu = this._submenuHandler;
 
         // connect handlers
         Util.connectSmart(menu, 'open-state-changed', this, this._onMenuOpenStateChanged);
@@ -880,18 +864,9 @@ export class Client extends Signals.EventEmitter {
     }
 
     _setOpenedSubmenu(submenu) {
-        if (!submenu)
+        if (!submenu || submenu._parent !== this._rootMenu || submenu === this._openedSubMenu)
             return;
-
-        if (submenu._parent !== this._rootMenu)
-            return;
-
-        if (submenu === this._openedSubMenu)
-            return;
-
-        if (this._openedSubMenu && this._openedSubMenu.isOpen)
-            this._openedSubMenu.close(true);
-
+        this._openedSubMenu?.close();
         this._openedSubMenu = submenu;
     }
 
@@ -956,9 +931,20 @@ export class Client extends Signals.EventEmitter {
     }
 
     destroy() {
+        if (this._destroyed)
+            return;
+        this._destroyed = true;
         this.emit('destroy');
 
         this.cancellable.cancel();
+
+        if (this._rootMenu && this._rootMenu._setOpenedSubMenu === this._submenuHandler) {
+            this._rootMenu._setOpenedSubMenu = this._nativeSubmenuHandler;
+            this._rootMenu._openedSubMenu = null;
+        }
+        this._nativeSubmenuHandler = null;
+        this._submenuHandler = null;
+        this._openedSubMenu = null;
 
         if (this._client)
             this._client.destroy();

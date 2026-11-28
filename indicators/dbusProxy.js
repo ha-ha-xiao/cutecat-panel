@@ -56,8 +56,6 @@ export const DBusProxy = GObject.registerClass({
         if (initialization.is_cancelled())
             throw new GLib.Error(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED, 'Proxy initialization cancelled');
 
-        this.gInterfaceInfo.methods.map(m => m.name).forEach(method =>
-            this._ensureAsyncMethod(method));
     }
 
     destroy() {
@@ -68,26 +66,6 @@ export const DBusProxy = GObject.registerClass({
 
         if (this._cancellable)
             this._cancellable.cancel();
-    }
-
-    // This can be removed when we will have GNOME 43 as minimum version
-    _ensureAsyncMethod(method) {
-        if (this[`${method}Async`])
-            return;
-
-        if (!this[`${method}Remote`])
-            throw new Error(`Missing remote method '${method}'`);
-
-        this[`${method}Async`] = function (...args) {
-            return new Promise((resolve, reject) => {
-                this[`${method}Remote`](...args, (ret, e) => {
-                    if (e)
-                        reject(e);
-                    else
-                        resolve(ret);
-                });
-            });
-        };
     }
 
     _onSignal() {

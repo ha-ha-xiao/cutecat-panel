@@ -30,16 +30,10 @@ import * as SettingsManager from './settingsManager.js';
 import * as Util from './util.js';
 import * as DBusMenu from './dbusMenu.js';
 
-const DEFAULT_ICON_SIZE = Panel.PANEL_ICON_SIZE || 16;
+const DEFAULT_ICON_SIZE = Panel.PANEL_ICON_SIZE;
 
 function getClutterSettings() {
-    // When we will depend on GNOME 47 we can just use Clutter.Actor.get_context()
-    try {
-        const clutterContext = global.stage.context;
-        return clutterContext.get_settings();
-    } catch {
-        return Clutter.Settings.get_default();
-    }
+    return global.stage.context.get_settings();
 }
 
 export function addIconToPanel(statusIcon) {
@@ -88,9 +82,6 @@ class CutecatIndicatorBaseStatusIcon extends PanelMenu.Button {
         Util.connectSmart(settings, 'changed::icon-opacity', this, this._updateOpacity);
         this.connect('notify::hover', () => this._onHoverChanged());
 
-        if (!super._onDestroy)
-            this.connect('destroy', () => this._onDestroy());
-
         this._box = new St.BoxLayout({style_class: 'panel-status-indicators-box'});
         this.add_child(this._box);
 
@@ -122,12 +113,11 @@ class CutecatIndicatorBaseStatusIcon extends PanelMenu.Button {
     }
 
     _onDestroy() {
-        this.menu?.disconnectObject?.(Main.panel);
+        this.menu?.disconnectObject(Main.panel);
         if (this._icon)
             this._icon.destroy();
 
-        if (super._onDestroy)
-            super._onDestroy();
+        super._onDestroy();
     }
 
     isReady() {
@@ -319,15 +309,15 @@ class CutecatIndicatorStatusIcon extends BaseStatusIcon {
                     yAlign: Clutter.ActorAlign.CENTER,
                 });
                 this._label = new St.Label();
-                Util.addActor(this._labelBin, this._label);
-                Util.addActor(this._box, this._labelBin);
+                this._labelBin.set_child(this._label);
+                this._box.add_child(this._labelBin);
             }
             this._label.set_text(label);
             if (!this._box.contains(this._labelBin))
-                Util.addActor(this._box, this._labelBin); // FIXME: why is it suddenly necessary?
+                this._box.add_child(this._labelBin);
         } else if (this._label) {
             this._labelBin.destroy_all_children();
-            Util.removeActor(this._box, this._labelBin);
+            this._box.remove_child(this._labelBin);
             this._labelBin.destroy();
             delete this._labelBin;
             delete this._label;
@@ -394,7 +384,6 @@ class CutecatIndicatorStatusIcon extends BaseStatusIcon {
         return this._clickCount;
     }
 
-    // FIXME: Add a double click gesture handle when we can depend on GNOME 49.
     _maybeHandleDoubleClick(event) {
         if (this._indicator.supportsActivation === false)
             return Clutter.EVENT_PROPAGATE;

@@ -17,6 +17,7 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Cogl from 'gi://Cogl';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import Shell from 'gi://Shell';
@@ -34,7 +35,6 @@ import * as PromiseUtils from './promiseUtils.js';
 import * as SettingsManager from './settingsManager.js';
 import {DBusProxy} from './dbusProxy.js';
 
-Gio._promisify(Gio.File.prototype, 'read_async');
 Gio._promisify(GdkPixbuf.Pixbuf, 'get_file_info_async');
 Gio._promisify(GdkPixbuf.Pixbuf, 'new_from_stream_at_scale_async',
     'new_from_stream_finish');
@@ -43,14 +43,7 @@ Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
 const MAX_UPDATE_FREQUENCY = 30; // In ms
 const FALLBACK_ICON_NAME = 'image-loading-symbolic';
-const PIXMAPS_FORMAT = imports.gi.Cogl.PixelFormat.ARGB_8888;
-
-export const SNICategory = Object.freeze({
-    APPLICATION: 'ApplicationStatus',
-    COMMUNICATIONS: 'Communications',
-    SYSTEM: 'SystemServices',
-    HARDWARE: 'Hardware',
-});
+const PIXMAPS_FORMAT = Cogl.PixelFormat.ARGB_8888;
 
 export const SNIStatus = Object.freeze({
     PASSIVE: 'Passive',
@@ -130,9 +123,6 @@ class CutecatAppIndicatorProxy extends DBusProxy {
 
     destroy() {
         this._cancelRefreshProperties();
-        delete this._appInfo;
-        delete this._fakeAppInfo;
-
         const cachedProperties = this.get_cached_property_names();
         if (cachedProperties) {
             cachedProperties.forEach(propertyName =>
@@ -497,8 +487,6 @@ export class AppIndicator extends Signals.EventEmitter {
 
     async _updateAppInfo(cancellable) {
         if (!cancellable || cancellable.is_cancelled() || !this._proxy) return;
-        delete this._fakeAppInfo;
-
         if (!this.hasNameOwner) {
             delete this._appInfo;
             return;
@@ -506,31 +494,22 @@ export class AppIndicator extends Signals.EventEmitter {
             return;
         }
 
-        let commandLine;
         try {
             const pid = await DBusUtils.getProcessId(this.busName, cancellable);
             this._appInfo =
                 Shell.WindowTracker.get_default().get_app_from_pid(pid)?.appInfo;
 
-            if (!this._appInfo) {
-                commandLine = await DBusUtils.getProcessNameForPid(pid,
-                    cancellable, GLib.PRIORITY_LOW);
-            }
         } catch (e) {
             if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 return;
 
             Util.Logger.debug(
-                `${this.uniqueId}, failed getting command line: ${e.message}\n${e.stack}`);
+                `${this.uniqueId}, failed getting application info: ${e.message}\n${e.stack}`);
         }
 
         if (cancellable.is_cancelled() || !this._proxy) return;
         if (this._appInfo) {
             this.emit('accessible-name');
-        } else {
-            this._fakeAppInfo = Gio.AppInfo.create_from_commandline(
-                commandLine ?? 'true', this.title ?? this.id,
-                Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION);
         }
     }
 
@@ -838,12 +817,8 @@ export class AppIndicator extends Signals.EventEmitter {
 
     _getActivationToken(timestamp) {
         const launchContext = global.create_app_launch_context(timestamp, -1);
-        // Prevent busy cursor, null appInfo is supported by mutter 49 and onwards
-        const appInfo = Util.versionCheck(49)
-            ? null : this._appInfo ?? this._fakeAppInfo;
-
-        const startupNotifyID = appInfo !== undefined
-            ? launchContext.get_startup_notify_id(appInfo, []) : null;
+        // A null AppInfo avoids a busy cursor for the already-running application.
+        const startupNotifyID = launchContext.get_startup_notify_id(null, []);
 
         return [launchContext, startupNotifyID];
     }
@@ -1032,10 +1007,7 @@ class CutecatAppIndicatorsIconActor extends St.Icon {
             this._invalidateIconWhenFullyReady();
         });
 
-        if (GObject.signal_lookup('resource-scale-changed', this))
-            this.connect('resource-scale-changed', () => this._invalidateIcon());
-        else
-            this.connect('notify::resource-scale', () => this._invalidateIcon());
+        this.connect('resource-scale-changed', () => this._invalidateIcon());
 
         Util.connectSmart(themeContext, 'notify::scale-factor', this, tc => {
             this._updateIconSize();
@@ -1153,15 +1125,6 @@ class CutecatAppIndicatorsIconActor extends St.Icon {
     _cleanupIconLoadingCancellable(iconType, loadingId) {
         if (this._loadingIcons)
             this._loadingIcons[iconType].delete(loadingId);
-    }
-
-    _getResourceScale() {
-        // Remove this when we remove support for versions earlier than 3.38
-        const resourceScale = this.get_resource_scale();
-        if (Array.isArray(resourceScale))
-            return resourceScale[0] ? resourceScale[1] : 1.0;
-
-        return resourceScale;
     }
 
     // Will look the icon up in the cache, if it's found
@@ -1419,12 +1382,8 @@ class CutecatAppIndicatorsIconActor extends St.Icon {
             preferredHeight: height,
         });
 
-        // Remove this dynamic check when we depend on GNOME 48.
-        const coglContext = [];
-        const mutterBackend = global.stage?.context?.get_backend?.();
-        if (imageContent.set_bytes.length === 6 && mutterBackend?.get_cogl_context)
-            coglContext.push(mutterBackend.get_cogl_context());
-        imageContent.set_bytes(...coglContext, pixmapVariant.get_data_as_bytes(),
+        imageContent.set_bytes(global.stage.context.get_backend().get_cogl_context(),
+            pixmapVariant.get_data_as_bytes(),
             PIXMAPS_FORMAT, width, height, rowStride);
 
         if (iconType !== SNIconType.OVERLAY && !this._indicator.hasOverlayIcon) {
@@ -1558,7 +1517,7 @@ class CutecatAppIndicatorsIconActor extends St.Icon {
     // updates the base icon
     async _createIcon(name, pixmap, theme, iconType, iconSize) {
         const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
-        const resourceScale = this._getResourceScale();
+        const resourceScale = this.get_resource_scale();
         const iconScaling = Math.ceil(resourceScale * scaleFactor);
 
         // From now on we consider them the same thing, as one replaces the other

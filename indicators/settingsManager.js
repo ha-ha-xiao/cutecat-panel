@@ -16,38 +16,16 @@
 
 
 
-export class SettingsManager {
-    static initialize(extension) {
-        if (!SettingsManager._settingsManager)
-            SettingsManager._settingsManager = new SettingsManager(extension);
-    }
+let settings = null;
 
-    static destroy() {
-        SettingsManager._settingsManager?.destroy();
-        SettingsManager._settingsManager = null;
-    }
-
-    static getDefault() {
-        return this._settingsManager;
-    }
-
-    get gsettings() {
-        return this._gsettings;
-    }
-
-    constructor(extension) {
-        this._gsettings = extension.getSettings();
-    }
-
-    destroy() {
-        this._gsettings = null;
-    }
+export function initialize(panelSettings) {
+    settings = panelSettings;
 }
 
-export function getDefault() {
-    return SettingsManager.getDefault();
+export function destroy() {
+    settings = null;
 }
 
 export function getDefaultGSettings() {
-    return SettingsManager.getDefault().gsettings;
+    return settings;
 }

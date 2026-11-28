@@ -32,10 +32,6 @@ export class TrayIconsManager extends Signals.EventEmitter {
         return trayIconsManager;
     }
 
-    static destroy() {
-        trayIconsManager?.destroy();
-    }
-
     constructor() {
         super();
 

@@ -11,7 +11,6 @@ import {MainMenu} from './alignedMenu.js';
 import {MenuManager} from './menuManager.js';
 import {IndicatorManager} from './indicators/manager.js';
 import {PanelLayout} from './panelLayout.js';
-import {getPanelSettings} from './settings.js';
 import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
@@ -120,7 +119,7 @@ export default class CutecatPanelExtension extends Extension {
     enable() {
         if (this._button || this._menuManager) return;
         try {
-            const settings = getPanelSettings(this);
+            const settings = this.getSettings();
             this._button = new CutecatPanelButton(this, settings);
             Main.panel.addToStatusArea(this.uuid, this._button, 0, 'left');
             this._menuManager = new MenuManager(this.uuid);
